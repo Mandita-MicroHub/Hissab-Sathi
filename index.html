@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HisaabSaathi</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#172033;font:16px system-ui,Arial}
+header{background:white;padding:18px max(20px,calc((100% - 980px)/2));border-bottom:1px solid #e5e9f2;color:#1749d1;font-size:22px;font-weight:800}
+main{max-width:980px;margin:28px auto;padding:0 18px}.card{background:white;border:1px solid #e5e9f2;border-radius:16px;padding:20px;margin-bottom:16px}
+h1{margin:0 0 6px}h2{font-size:18px;margin:0 0 14px}.muted{color:#687386}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+button{border:0;border-radius:10px;padding:12px 16px;background:#1749d1;color:white;font-weight:700;cursor:pointer}
+button.alt{background:#edf1ff;color:#1749d1}button:disabled{opacity:.5}
+input,select{font:inherit;padding:11px;border:1px solid #dce2ed;border-radius:9px;width:100%;margin:6px 0 12px}
+#mic{font-size:25px;width:68px;height:68px;border-radius:50%}#mic.active{background:#bd334e}
+.stats{display:flex;gap:10px;flex-wrap:wrap}.stat{background:#f5f7fc;padding:14px;border-radius:10px;flex:1;min-width:120px}.stat b{display:block;font-size:22px}
+#confirm{display:none;background:#fff7e5;border:1px solid #f0d28c;padding:12px;border-radius:10px;margin:12px 0}
+.entry{padding:10px;background:#f4f6fb;border-radius:9px;margin:8px 0;font-size:14px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:9px;border-bottom:1px solid #e8ebf2}
+@media(max-width:700px){.grid{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header>HisaabSaathi <span style="float:right;font-size:13px;color:#687386;font-weight:500">Voice-first shop assistant</span></header>
+<main>
+<section class="card"><h1>Manage your shop by speaking</h1><p class="muted">Record udhaar, payments and check customer balances with simple commands.</p></section>
+<div class="grid">
+<section>
+<div class="card">
+<h2>Talk to HisaabSaathi</h2>
+<button id="mic" title="Start voice input">🎙️</button>
+<p id="status" class="muted">Tap the microphone and speak. Or type a command below.</p>
+<label>Language</label><select id="language"><option value="en-IN">English (India)</option><option value="hi-IN">Hindi (India)</option></select>
+<p id="heard" class="entry">Your command will appear here.</p>
+<div id="confirm"><b id="confirmText"></b><p><button id="yes">Confirm and save</button> <button class="alt" id="no">Cancel</button></p></div>
+<p id="reply" aria-live="polite"></p>
+<hr style="border:0;border-top:1px solid #e8ebf2;margin:18px 0">
+<h2>Type a command</h2>
+<input id="command" placeholder="Add 200 rupees udhaar for Rahul">
+<button id="process">Process command</button> <button class="alt" id="sample">Try example</button>
+<p class="muted" style="font-size:13px">Try “Add 200 rupees udhaar for Rahul”, “Rahul paid 100 rupees”, or “Who has pending payments?”</p>
+</div>
+<div class="card"><h2>Recent activity</h2><div id="activity" class="muted">No transactions yet.</div></div>
+</section>
+<aside>
+<div class="card"><h2>Shop overview</h2><div class="stats">
+<div class="stat"><span class="muted">Recorded sales</span><b id="sales">₹0</b></div>
+<div class="stat"><span class="muted">Pending udhaar</span><b id="pending">₹0</b></div>
+<div class="stat"><span class="muted">Transactions</span><b id="count">0</b></div></div></div>
+<div class="card"><h2>Customer balances</h2><table><thead><tr><th>Customer</th><th>Pending</th></tr></thead><tbody id="customers"><tr><td colspan="2">No records yet.</td></tr></tbody></table></div>
+<div class="card"><h2>Demo flow</h2><ol class="muted"><li>Say or type an udhaar entry.</li><li>Check the customer and amount.</li><li>Confirm to save it.</li><li>Ask who has pending payments.</li></ol></div>
+</aside></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);let records=JSON.parse(localStorage.getItem("hisaab_records")||"[]"),pendingAction=null;
+const money=n=>"₹"+Number(n||0).toLocaleString("en-IN");
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function render(){let sales=0,bal={};records.forEach(r=>{if(r.type==="sale")sales+=r.amount;if(r.type==="udhaar"||r.type==="payment")bal[r.name]=(bal[r.name]||0)+(r.type==="udhaar"?r.amount:-r.amount)});
+$("sales").textContent=money(sales);$("pending").textContent=money(Object.values(bal).reduce((a,b)=>a+Math.max(0,b),0));$("count").textContent=records.length;
+let names=Object.keys(bal).filter(n=>bal[n]>0);$("customers").innerHTML=names.length?names.map(n=>`<tr><td>${escapeHtml(n)}</td><td>${money(bal[n])}</td></tr>`).join(""):'<tr><td colspan="2">No pending balances.</td></tr>';
+$("activity").innerHTML=records.length?records.slice().reverse().slice(0,8).map(r=>`<div class="entry">${escapeHtml(r.note)} — <b>${money(r.amount)}</b></div>`).join(""):"No transactions yet."}
+function speak(t){$("reply").textContent=t;if("speechSynthesis"in window){speechSynthesis.cancel();let u=new SpeechSynthesisUtterance(t);u.lang=$("language").value;speechSynthesis.speak(u)}}
+function prepare(type,name,amount,note){pendingAction={type,name,amount,note};$("confirmText").textContent=`${note}: ${money(amount)}${name?" for "+name:""}. Save this transaction?`;$("confirm").style.display="block";speak("Please check the details and confirm before saving.")}
+function process(s){s=s.trim();$("heard").textContent=s;let m;
+if(m=s.match(/(?:add|record)\s*(?:₹|rs\.?|rupees?)?\s*(\d+)\s*(?:rupees?)?\s*(?:udhaar|credit|pending)\s*(?:for|to)\s+([a-z ]+)/i)){prepare("udhaar",m[2].trim(),+m[1],"Add udhaar");return}
+if(m=s.match(/([a-z ]+?)\s+(?:paid|payed)\s*(?:₹|rs\.?)?\s*(\d+)/i)){prepare("payment",m[1].trim(),+m[2],"Payment received from");return}
+if(/who.*(pending|owe)|customer.*balance/i.test(s)){let b={};records.forEach(r=>{if(r.type==="udhaar"||r.type==="payment")b[r.name]=(b[r.name]||0)+(r.type==="udhaar"?r.amount:-r.amount)});let x=Object.keys(b).filter(n=>b[n]>0).map(n=>n+" "+money(b[n])).join(", ");speak(x?"Pending balances: "+x:"No pending balances.");return}
+if(/pending|how much.*udhaar/i.test(s)){let n=records.reduce((a,r)=>a+(r.type==="udhaar"?r.amount:r.type==="payment"?-r.amount:0),0);speak("Total pending udhaar is "+money(Math.max(0,n)));return}
+if(m=s.match(/sale\s*(?:₹|rs\.?)?\s*(\d+)/i)){prepare("sale","",+m[1],"Record sale");return}
+speak("Sorry, I couldn't understand. Try: Add 200 rupees udhaar for Rahul.");}
+$("process").onclick=()=>process($("command").value);$("sample").onclick=()=>{$("command").value="Add 200 rupees udhaar for Rahul";process($("command").value)};
+$("command").addEventListener("keydown",e=>{if(e.key==="Enter")process($("command").value)});
+$("yes").onclick=()=>{if(!pendingAction)return;records.push({...pendingAction,time:Date.now()});localStorage.setItem("hisaab_records",JSON.stringify(records));pendingAction=null;$("confirm").style.display="none";render();speak("Done. Your transaction has been saved.")};
+$("no").onclick=()=>{pendingAction=null;$("confirm").style.display="none";speak("Okay, transaction cancelled.")};
+$("mic").onclick=()=>{let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){speak("Voice recognition is unavailable here. Please type your command.");return}let rec=new SR();rec.lang=$("language").value;rec.onstart=()=>{$("mic").classList.add("active");$("status").textContent="Listening…"};rec.onresult=e=>process(e.results[0][0].transcript);rec.onerror=()=>speak("I couldn't hear clearly. Please try again or type the command.");rec.onend=()=>{$("mic").classList.remove("active");$("status").textContent="Tap the microphone and speak."};rec.start()};
+render();
+</script></body></html>
